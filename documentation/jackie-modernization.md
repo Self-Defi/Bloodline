@@ -52,14 +52,14 @@ Review every failure manually. On a confirmed failure, add a sanitized synthetic
 
 An isolated Linux/Python 3.12 workspace had no `lk` on PATH before this pass. The official [v3.0.0 release](https://github.com/livekit/livekit-cli/releases/tag/v3.0.0) was installed locally after its SHA-256 matched the GitHub release asset digest. The project-scoped installer added ten [official Codex skills](https://docs.livekit.io/reference/developer-tools/livekit-cli/skills/) and wrote a project Docs MCP configuration. An isolated Codex profile listed the MCP as enabled; no existing Codex profile was overwritten. The public MCP initialized, enumerated its tools, and returned the Agent Evals documentation. This does not imply the Windows checkout was modified.
 
-The same draft source was run in two disposable environments. Network sockets were blocked for pytest; fixture-only integrations were allowed. Both runs produced **682 passed, 7 failed** with the same failing test names.
+The same draft source was run in two disposable environments. Network sockets were blocked for pytest; fixture-only integrations were allowed. The initial runs produced **682 passed, 7 failed** with the same failing test names. After the Realtime import correction and providing a disposable, checksummed PowerShell 7.7.1 runtime for the launcher tests, **both runs passed all 689 tests**, with one blocked DNS-call warning per run. This did not test Windows Application Control, audio, or live SIP.
 
 | Isolated verification lane | LiveKit Agents | OpenAI plugin | Noise cancellation plugin |
 | --- | --- | --- | --- |
 | Historical console SDK comparator (not a claim about today's deploy) | 1.8.11 | 1.8.11 | 0.2.3 |
 | Current stable compatibility candidate | 1.9.2 | 1.9.2 | 0.3.3 |
 
-The seven failures are the Realtime reasoning-option test and six Windows launcher assertions on Linux. A matching failure list is not green CI; do not change the dependency declarations, live model, turn detection, or audio behavior based on this run. No live latency change was measured. Measure median and p95 elapsed time from caller end-of-turn to first agent audio, alongside interruption recovery and callback success, on matched synthetic sessions before making performance claims.
+The initial failures were the Realtime reasoning-option test and six launcher assertions where PowerShell was absent. Realtime's optional configured reasoning now uses the public OpenAI SDK type instead of a LiveKit implementation import. The reviewed tenant config does not set that option. The [candidate constraints](../constraints/jackie-modernization.txt) pin the tested SDKs for an isolated install, not the active worker. GitHub Actions and the actual Windows runtime were not verified; no live model, turn detection, or audio behavior was changed. No live latency change was measured. Measure median and p95 elapsed time from caller end-of-turn to first agent audio, alongside interruption recovery and callback success, on matched synthetic sessions before making performance claims.
 
 ## Cloud acceptance gates
 
