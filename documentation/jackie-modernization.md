@@ -46,3 +46,24 @@ Review every failure manually. On a confirmed failure, add a sanitized synthetic
 2. Run branch CI, then test a synthetic session with a verified SDK/voice runtime. If evaluating speech, collect comparable baseline and candidate measurements before reporting improvement.
 3. Only after review, use the approved staged deployment process. Keep the last known deployable revision and its dependency lock/config reference available.
 4. To abandon the candidate now, close the draft PR. To undo a later merged change, revert these commits as a reviewed PR and run the same tests. If the candidate was later deployed, restore the last proven approved release; do not roll back SIP or tenant settings they did not change.
+
+
+## Compatibility and tooling verification
+
+An isolated Linux/Python 3.12 workspace had no `lk` on PATH before this pass. The official [v3.0.0 release](https://github.com/livekit/livekit-cli/releases/tag/v3.0.0) was installed locally after its SHA-256 matched the GitHub release asset digest. The project-scoped installer added ten [official Codex skills](https://docs.livekit.io/reference/developer-tools/livekit-cli/skills/) and wrote a project Docs MCP configuration. An isolated Codex profile listed the MCP as enabled; no existing Codex profile was overwritten. The public MCP initialized, enumerated its tools, and returned the Agent Evals documentation. This does not imply the Windows checkout was modified.
+
+The same draft source was run in two disposable environments. Network sockets were blocked for pytest; fixture-only integrations were allowed. Both runs produced **682 passed, 7 failed** with the same failing test names.
+
+| Isolated verification lane | LiveKit Agents | OpenAI plugin | Noise cancellation plugin |
+| --- | --- | --- | --- |
+| Historical console SDK comparator (not a claim about today's deploy) | 1.8.11 | 1.8.11 | 0.2.3 |
+| Current stable compatibility candidate | 1.9.2 | 1.9.2 | 0.3.3 |
+
+The seven failures are the Realtime reasoning-option test and six Windows launcher assertions on Linux. A matching failure list is not green CI; do not change the dependency declarations, live model, turn detection, or audio behavior based on this run. No live latency change was measured. Measure median and p95 elapsed time from caller end-of-turn to first agent audio, alongside interruption recovery and callback success, on matched synthetic sessions before making performance claims.
+
+## Cloud acceptance gates
+
+- [Agent Evals](https://docs.livekit.io/testing/evals/) require Agent Insights, transcript recording, Python Agents 1.8.9+ and transcript-capable project access. The cloud project settings, plan, available quota, live worker version, and project permissions need authenticated verification. [LiveKit documents 30-day default Agent Insights retention](https://docs.livekit.io/testing/observability/insights/); verify project settings before turning anything on.
+- Use deterministic checks and auto-fail criteria for critical rules whenever instrumentable. For subjective behaviors, capture each judge decision or have a human review disagreements. LiveKit documents three judges and majority choice aggregation; do not present the aggregate as unanimous or a ground-truth verdict. Critical disagreement, missing evidence, or an undecided result is a release hold.
+- Test synthetic-only scenarios in a dedicated test session, with a known target agent and no tenant/routing changes. Do not enable customer audio or transcripts by default. In a separately approved production workflow, review a redacted failed session, reproduce it synthetically, submit a PR, run CI and require explicit operator approval before any deployment.
+- This work incurred **no new provider charges**. [Published LiveKit pricing](https://livekit.com/pricing) includes different quotas for text/audio simulation and Evals; the actual project's allowance and any OpenAI or Telnyx usage are separate and must be checked before paid execution.
