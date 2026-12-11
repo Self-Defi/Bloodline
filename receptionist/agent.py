@@ -2683,7 +2683,13 @@ async def handle_call(ctx: agents.JobContext):
     # task time to run. Validated manually 2026-04-24: transcript + email
     # artifacts land after disconnect even though handle_call returned
     # minutes earlier.
+    close_started = False
+
     def _handle_close(_event) -> None:
+        nonlocal close_started
+        if close_started:
+            return
+        close_started = True
         # Issue #11: cancel any pending silence/duration timers so a normal
         # hangup doesn't accidentally fire goodbye-after-disconnect later.
         _cancel_silence_grace_timer()
