@@ -534,3 +534,21 @@ def test_prompt_omits_keypad_instruction_without_dtmf_questions(v2_yaml):
     })
     prompt = build_system_prompt(config)
     assert "await_keypad_entry" not in prompt
+
+
+def test_prompt_without_routing_offers_callback_instead_of_live_transfer():
+    config = _make_config().model_copy(update={"routing": []})
+    prompt = build_system_prompt(config)
+    assert "No routing configured." in prompt
+    assert "Live transfers are unavailable." in prompt
+    assert "use take_message to collect their name, callback number, and what they need." in prompt
+    assert "Do not call transfer_call" in prompt
+    assert "use the transfer_call tool" not in prompt
+    assert "offer to connect them with a person" not in prompt
+
+
+def test_prompt_keeps_transfer_guidance_with_routing():
+    prompt = build_system_prompt(_make_config())
+    assert "use the transfer_call tool with the department name" in prompt
+    assert "Always confirm before transferring a call." in prompt
+    assert "Live transfers are unavailable." not in prompt
