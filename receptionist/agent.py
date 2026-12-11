@@ -1523,8 +1523,16 @@ class Receptionist(Agent):
                 skip_email_channel=True,
             )
         except Exception as e:
-            logger.error("take_message: synchronous dispatch failed: %s", e)
-            return "I'm having trouble saving messages right now. Would you like me to transfer you to someone instead?"
+            logger.error(
+                "take_message: synchronous dispatch failed",
+                extra={"component": "agent.messages", "error_type": type(e).__name__},
+            )
+            if self.config.routing:
+                return "I'm having trouble saving messages right now. Would you like me to transfer you to someone instead?"
+            return (
+                "I'm sorry, I couldn't save your message right now. "
+                "Please try calling back later."
+            )
 
         self.lifecycle.enqueue_message_email(msg)
         self.lifecycle.record_message_taken()
