@@ -38,3 +38,14 @@ def test_bloodline_conversation_guardrails():
     assert "09:00 - 18:00" in prompt
     assert "saturday: closed" in prompt
     assert "no routing configured" in prompt
+
+
+def test_bloodline_greeting_and_no_transfer_contract():
+    config = load_config(PATH)
+    assert "bloodline hauling" in config.greeting.lower()
+    prompt = build_system_prompt(config).lower()
+    assert "live transfers are unavailable" in prompt
+    assert "offer a callback" in prompt
+    assert "never invent" in prompt
+    assert "do not give binding quotes" in prompt
+    assert "use the transfer_call tool" not in prompt

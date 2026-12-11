@@ -74,9 +74,9 @@ def _build_realtime_model_kwargs(voice_config, api_key: str | None) -> dict:
 
     if voice_config.reasoning_effort is not None and "reasoning" in supported:
         try:
-            from livekit.plugins.openai.realtime.realtime_model import (
-                RealtimeReasoning,
-            )
+            # Use the public OpenAI SDK type; the LiveKit plugin does not
+            # guarantee it will re-export that type from its implementation.
+            from openai.types.realtime import RealtimeReasoning
 
             kwargs["reasoning"] = RealtimeReasoning(
                 effort=voice_config.reasoning_effort
@@ -1523,8 +1523,16 @@ class Receptionist(Agent):
                 skip_email_channel=True,
             )
         except Exception as e:
-            logger.error("take_message: synchronous dispatch failed: %s", e)
-            return "I'm having trouble saving messages right now. Would you like me to transfer you to someone instead?"
+            logger.error(
+                "take_message: synchronous dispatch failed",
+                extra={"component": "agent.messages", "error_type": type(e).__name__},
+            )
+            if self.config.routing:
+                return "I'm having trouble saving messages right now. Would you like me to transfer you to someone instead?"
+            return (
+                "I'm sorry, I couldn't save your message right now. "
+                "Please try calling back later."
+            )
 
         self.lifecycle.enqueue_message_email(msg)
         self.lifecycle.record_message_taken()
@@ -2675,7 +2683,13 @@ async def handle_call(ctx: agents.JobContext):
     # task time to run. Validated manually 2026-04-24: transcript + email
     # artifacts land after disconnect even though handle_call returned
     # minutes earlier.
+    close_started = False
+
     def _handle_close(_event) -> None:
+        nonlocal close_started
+        if close_started:
+            return
+        close_started = True
         # Issue #11: cancel any pending silence/duration timers so a normal
         # hangup doesn't accidentally fire goodbye-after-disconnect later.
         _cancel_silence_grace_timer()
