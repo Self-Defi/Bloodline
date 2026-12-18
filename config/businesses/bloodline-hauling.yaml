@@ -54,6 +54,7 @@ after_hours_message: "I can take your details and ask the team to follow up."
 routing: []
 agent:
   mode: "receptionist"
+  call_artifacts: "disabled"
 
 faqs:
   - question: "What services do you provide?"

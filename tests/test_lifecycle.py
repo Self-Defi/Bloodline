@@ -917,3 +917,58 @@ async def test_no_summary_for_empty_call(tmp_path, config, mocker):
     summary_mock.assert_not_called()
     deliver_call_end_mock.assert_called_once()
     assert deliver_call_end_mock.call_args.kwargs["ai_summary"] is None
+
+
+@pytest.mark.asyncio
+async def test_disabled_artifact_policy_blocks_stale_sink_config(config, monkeypatch):
+    from receptionist import lifecycle as lifecycle_module
+    from receptionist.config import EmailConfig, RecordingConfig, TranscriptsConfig
+    from receptionist.messaging.models import Message
+
+    config.agent.call_artifacts = "disabled"
+    config.recording = RecordingConfig.model_validate({
+        "enabled": True, "storage": {"type": "local", "local": {"path": "./recordings"}},
+    })
+    config.transcripts = TranscriptsConfig.model_validate({
+        "enabled": True, "storage": {"type": "local", "path": "./transcripts"},
+    })
+    config.email = EmailConfig.model_validate({
+        "from": "test@example.invalid",
+        "sender": {"type": "smtp", "smtp": {
+            "host": "smtp.example.invalid", "username": "unused", "password": "unused",
+        }},
+        "triggers": {"on_call_end": True},
+        "summary": {"enabled": True},
+    })
+    channel = MagicMock(deliver_call_end=AsyncMock())
+    monkeypatch.setattr(CallLifecycle, "_build_email_channels", lambda self: [channel])
+    capture = MagicMock()
+    start = AsyncMock()
+    writer = AsyncMock()
+    summarizer = AsyncMock()
+    monkeypatch.setattr(lifecycle_module, "TranscriptCapture", capture)
+    monkeypatch.setattr(lifecycle_module, "start_recording", start)
+    monkeypatch.setattr(lifecycle_module, "write_transcript_files", writer)
+    monkeypatch.setattr(lifecycle_module, "generate_call_summary", summarizer)
+    call = CallLifecycle(config=config, call_id="synthetic-room", caller_phone=None)
+    call.attach_transcript_capture(MagicMock())
+    await call.start_recording_if_enabled("synthetic-room")
+    call.enqueue_message_email(Message(
+        caller_name="Demo", callback_number="7195550100", message="Couch pickup",
+        business_name=config.business.name,
+    ))
+    await call.on_call_ended()
+    channel.deliver_call_end.assert_awaited_once()
+    dispatch_context = channel.deliver_call_end.await_args.args[1]
+    assert dispatch_context.transcript_json_path is None
+    assert dispatch_context.transcript_markdown_path is None
+    assert dispatch_context.recording_url is None
+    assert channel.deliver_call_end.await_args.kwargs["ai_summary"] is None
+
+    capture.assert_not_called()
+    start.assert_not_awaited()
+    writer.assert_not_awaited()
+    summarizer.assert_not_awaited()
+    assert call.recording_handle is None
+    assert call.transcript_capture is None
+    assert call.metadata.recording_artifact is None
