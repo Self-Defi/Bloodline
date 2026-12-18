@@ -38,6 +38,7 @@ async def test_interrupted_turn_recovery_and_disconnect(monkeypatch):
     monkeypatch.setattr(agent, "_trace_stage", Mock())
 
     await agent.handle_call(ctx)
+    assert session.start.await_args.kwargs["record"] is False
     receptionist = session.start.await_args.kwargs["agent"]
     await receptionist.on_enter()
     assert receptionist.config.greeting in session.generate_reply.await_args.kwargs["instructions"]
@@ -73,6 +74,15 @@ async def test_interrupted_turn_recovery_and_disconnect(monkeypatch):
     dispatcher.dispatch_message.assert_awaited_once()
     lifecycle.record_message_taken.assert_called_once()
     calendar.assert_not_awaited()
+
+    # Configuration with no durable channel must not claim to have saved it.
+    receptionist.config.messages.channels = []
+    dispatcher.dispatch_message.reset_mock()
+    assert "couldn't save" in await receptionist.take_message(
+        None, "Demo Caller", "Synthetic callback", "719-555-0100"
+    )
+    dispatcher.dispatch_message.assert_not_awaited()
+    lifecycle.record_message_taken.assert_called_once()
 
     emit("close")
     emit("close")

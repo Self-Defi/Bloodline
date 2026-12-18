@@ -1356,7 +1356,8 @@ class Receptionist(Agent):
         # two-party consent jurisdictions).
         recording = self.config.recording
         if (
-            recording is not None
+            self.config.agent.call_artifacts != "disabled"
+            and recording is not None
             and recording.enabled
             and recording.consent_preamble.enabled
         ):
@@ -1510,6 +1511,9 @@ class Receptionist(Agent):
             business_name=self.config.business.name,
         )
         try:
+            # A deferred email alone is not a synchronous, durable callback.
+            if not any(ch.type in ("file", "webhook") for ch in self.config.messages.channels):
+                raise RuntimeError("No synchronous callback channel is configured")
             # Email portion is deferred to call-end so the message email can
             # attach the full transcript as a .txt file (which doesn't exist on disk yet
             # because the call is still in progress). File and webhook
@@ -1536,7 +1540,7 @@ class Receptionist(Agent):
 
         self.lifecycle.enqueue_message_email(msg)
         self.lifecycle.record_message_taken()
-        return f"Message saved from {caller_name}. Let them know their message has been recorded and someone will get back to them."
+        return f"Message saved from {caller_name}. Tell the caller their callback request was saved for the team to review."
 
     @function_tool()
     async def record_intake_answer(
@@ -2709,10 +2713,10 @@ async def handle_call(ctx: agents.JobContext):
 
     session.on("close", _handle_close)
 
-    # Start recording before greeting. The consent preamble (Phase 8) fires
-    # before the greeting; the recording is already live by that point, so
-    # the preamble is captured — which is the correct proof-of-disclosure.
+    # Existing tenants retain configured behavior; protected tenants cannot
+    # start application-controlled Egress, even with stale recording settings.
     await lifecycle.start_recording_if_enabled(ctx.room.name)
+    session_recording = {"record": False} if config.agent.call_artifacts == "disabled" else {}
 
     # Side-channel breadcrumb file. The shared `agent.log` stdout/stderr
     # file gets interleaved writes from multiple worker subprocesses on
@@ -2733,6 +2737,7 @@ async def handle_call(ctx: agents.JobContext):
                 ),
             ),
         ),
+        **session_recording,
     )
     _trace_stage("session_start_returned", lifecycle.metadata.call_id)
     try:

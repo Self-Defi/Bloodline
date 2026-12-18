@@ -278,11 +278,19 @@ class CallLifecycle:
 
     # --- artifact wiring ---
 
+    @property
+    def _allows_call_artifacts(self) -> bool:
+        return self.config.agent.call_artifacts != "disabled"
+
     def attach_transcript_capture(self, session: Any) -> None:
+        if not self._allows_call_artifacts:
+            return
         if self.config.transcripts and self.config.transcripts.enabled:
             self.transcript_capture = TranscriptCapture(session, self.metadata)
 
     async def start_recording_if_enabled(self, room_name: str) -> None:
+        if not self._allows_call_artifacts:
+            return
         if self.config.recording is None or not self.config.recording.enabled:
             return
         self.recording_handle = await start_recording(
@@ -328,8 +336,11 @@ class CallLifecycle:
         if self.recording_handle is not None:
             try:
                 artifact = await stop_recording(self.recording_handle)
-                if artifact is not None:
+                if self._allows_call_artifacts and artifact is not None:
                     self.metadata.recording_artifact = artifact.url
+                else:
+                    # A stale handle still needs to be stopped, never shared.
+                    artifact = None
             except Exception:
                 logger.exception(
                     "stop_recording failed during call finalization",
@@ -341,8 +352,11 @@ class CallLifecycle:
                 )
 
         transcript_result: TranscriptWriteResult | None = None
-        segments = self.transcript_capture.segments if self.transcript_capture else []
-        if self.config.transcripts is not None:
+        segments = (
+            self.transcript_capture.segments
+            if self._allows_call_artifacts and self.transcript_capture else []
+        )
+        if self._allows_call_artifacts and self.config.transcripts is not None:
             try:
                 transcript_result = await write_transcript_files(
                     self.config.transcripts, self.metadata, segments
@@ -406,7 +420,10 @@ class CallLifecycle:
                     or self._pending_intake_submission is not None
                     or self.metadata.appointment_booked
                 )
-                if has_content and self._email_channels and self.config.email.summary.enabled:
+                if (
+                    self._allows_call_artifacts and has_content
+                    and self._email_channels and self.config.email.summary.enabled
+                ):
                     try:
                         ai_summary = await generate_call_summary(
                             segments=segments,

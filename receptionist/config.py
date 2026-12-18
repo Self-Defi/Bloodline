@@ -851,6 +851,9 @@ class AgentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["receptionist", "intake_only"] = "receptionist"
+    # Per-tenant compatibility switch. The protected mode cannot be overridden
+    # by lower-level recording/transcript flags or model output.
+    call_artifacts: Literal["configured", "disabled"] = "configured"
 
 
 class InfoPacketLink(BaseModel):
