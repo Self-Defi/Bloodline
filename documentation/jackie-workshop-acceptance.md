@@ -6,7 +6,7 @@
 
 - [Draft #2](https://github.com/Self-Defi/Bloodline/pull/2), `fa63831`: callback-only behavior for no-route tenants and duplicate-close protection. PR reports 690 tests passing on each isolated Python 3.12 lane (LiveKit Agents/OpenAI 1.8.11 and 1.9.2, respectively). It did not establish hosted CI or live speech.
 - [Draft #3](https://github.com/Self-Defi/Bloodline/pull/3), `eafce2cbc933044b65ba8fd12600eb128e2426bc`: explicit off policy for Bloodline optional artifacts while retaining configured structured callback behavior. PR reports 691 tests passing on each of those two offline lanes, one blocked DNS warning per run. This runbook is based on that exact revision.
-- [Draft #4](https://github.com/Self-Defi/Bloodline/pull/4), `1ae7d1ae98b82d7dd1940ca9afc200ab1b77e723`: **sibling** draft on #3 with fake-chunk LLM fallback fixtures. Three targeted tests passed per lane as reported in #4. It is not a live modular STT/LLM/TTS implementation; mock overhead is not voice latency. Check it out separately to run its commands.
+- [Draft #4](https://github.com/Self-Defi/Bloodline/pull/4), `4158c2b4a45d020811e25cd5d90cdd516fb65838`: **sibling** draft on #3 with an opt-in, isolated `AgentSession` factory using native SDK STT/LLM/TTS fallback adapters and fake-provider tests. The active receptionist does not use it. Engineering reports 699 full offline tests passing on each pinned Python 3.12 lane (LiveKit Agents/OpenAI 1.8.11 and 1.9.2), one blocked DNS warning each. No real providers, VAD/semantic model, or live voice timing were tested. Mock adapter overhead is not voice latency. Check out #4 separately for its fixtures.
 - The deployed worker and Windows audio-improvements checkout were not reconciled in this audit. A configured SDK version, remote Git branch, reported local pass or Cloud sign-in screen is not production evidence. No hosted run or pass was visible at the checked #2 commit; check exact new heads independently.
 
 ## 1. Offline verification
@@ -21,8 +21,8 @@ python -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket
 Only on the separate #4 checkout:
 
 ```sh
-python -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_workshop_voice_fixture.py
-python -m receptionist.workshop_voice_fixture --repeats 6
+python -m pytest -q -p no:cacheprovider --disable-socket --allow-unix-socket tests/test_workshop_modular_session.py tests/test_workshop_voice_fixture.py
+python -m receptionist.workshop_voice_fixture --repeats 10
 ```
 
 Run the fixture CLI in a network-disabled disposable environment as well. Record pinned revisions, Python/SDK/plugin versions, test output, exit status and warnings. A skipped, missing or failed required test is not a pass. Do not remove socket restrictions to make a test pass. Confirm green hosted checks for the exact proposed release revision before promotion.
