@@ -49,3 +49,29 @@ def test_bloodline_greeting_and_no_transfer_contract():
     assert "never invent" in prompt
     assert "do not give binding quotes" in prompt
     assert "use the transfer_call tool" not in prompt
+
+
+def test_quick_intake_order_and_optional_details():
+    prompt = " ".join(build_system_prompt(load_config(PATH)).lower().split())
+    steps = [
+        "name and callback number?",
+        "inside or outside?",
+        "anything in the crew's way?",
+        "pickup address, including city?",
+        "may bloodline text you",
+        "immediately call take_message",
+    ]
+    positions = [prompt.index(step) for step in steps]
+    assert positions == sorted(positions)
+    assert "skip every detail already given" in prompt
+    assert "do not ask for these on routine calls" in prompt
+    assert "repeat key details for confirmation" not in prompt
+
+
+def test_quick_intake_consent_and_close():
+    prompt = " ".join(build_system_prompt(load_config(PATH)).lower().split())
+    assert "photo interest alone is not consent" in prompt
+    assert "sms status (yes/no/unknown)" in prompt
+    assert "do not promise a confirmation text" in prompt
+    assert "only goodbye" in prompt
+    assert "on failure tell them it could not be saved" in prompt
